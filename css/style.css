@@ -508,3 +508,52 @@ body {
     animation: highlight 1s ease-in-out 3;
     border-color: #ffd700 !important;
 }
+
+.showdown-info {
+    margin-top: 20px;
+    padding: 15px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 10px;
+    text-align: left;
+}
+
+.showdown-info h3 {
+    color: #ffd700;
+    margin-bottom: 10px;
+    font-size: 18px;
+    text-align: center;
+}
+
+.showdown-player {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    margin: 5px 0;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.showdown-player.winner {
+    background: rgba(255, 215, 0, 0.2);
+    border: 1px solid #ffd700;
+}
+
+.showdown-name {
+    color: #4ecdc4;
+    font-weight: bold;
+    min-width: 60px;
+}
+
+.showdown-cards {
+    color: #fff;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+.showdown-rank {
+    color: #ffd700;
+    font-weight: bold;
+    min-width: 80px;
+    text-align: right;
+}
