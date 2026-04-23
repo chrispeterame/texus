@@ -368,6 +368,8 @@ class TexasHoldemGame {
         this.isWaitingForPlayer = false;
         this.bettingRoundStartIndex = -1;
         this.playersActedThisRound = new Set();
+        this.animatedCommunityCardsCount = 0;
+        this.holeCardsAnimated = false;
 
         this.initializePlayers();
         this.bindEvents();
@@ -414,6 +416,8 @@ class TexasHoldemGame {
         this.lastRaiserIndex = -1;
         this.isWaitingForPlayer = false;
         this.playersActedThisRound = new Set();
+        this.animatedCommunityCardsCount = 0;
+        this.holeCardsAnimated = false;
 
         for (let player of this.players) {
             player.resetForNewHand();
@@ -432,6 +436,7 @@ class TexasHoldemGame {
         this.playersActedThisRound = new Set();
         
         this.updateUI();
+        this.holeCardsAnimated = true;
         this.logMessage(`=== 第 ${this.handNumber} 局开始 ===`);
         this.logMessage(`小盲注: ${this.smallBlind}, 大盲注: ${this.bigBlind}`);
         
@@ -821,19 +826,27 @@ class TexasHoldemGame {
 
     updateCommunityCards() {
         const container = document.getElementById('community-cards');
+        const existingRealCards = container.querySelectorAll('.card:not(.card-placeholder):not(.back)');
+        
+        if (existingRealCards.length === this.communityCards.length) {
+            return;
+        }
         
         container.innerHTML = '';
         for (let i = 0; i < 5; i++) {
             if (i < this.communityCards.length) {
                 const card = this.communityCards[i];
                 const colorClass = card.isRed() ? 'red' : 'black';
-                container.innerHTML += `<div class="card ${colorClass} card-deal">
+                const animationClass = i >= this.animatedCommunityCardsCount ? 'card-deal' : '';
+                container.innerHTML += `<div class="card ${colorClass} ${animationClass}">
                     <div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>
                 </div>`;
             } else {
                 container.innerHTML += '<div class="card-placeholder"></div>';
             }
         }
+        
+        this.animatedCommunityCardsCount = this.communityCards.length;
     }
 
     updatePlayersUI() {
@@ -873,10 +886,17 @@ class TexasHoldemGame {
     }
 
     showPlayerCards(container, cards) {
+        const existingCards = container.querySelectorAll('.card:not(.back)');
+        
+        if (existingCards.length === cards.length && existingCards.length > 0) {
+            return;
+        }
+        
         container.innerHTML = '';
         for (let card of cards) {
             const cardElement = document.createElement('div');
-            cardElement.className = `card ${card.isRed() ? 'red' : 'black'} card-deal`;
+            const animationClass = this.holeCardsAnimated ? '' : 'card-deal';
+            cardElement.className = `card ${card.isRed() ? 'red' : 'black'} ${animationClass}`;
             cardElement.innerHTML = `<div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>`;
             container.appendChild(cardElement);
         }
