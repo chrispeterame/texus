@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德州扑克 - 5人桌</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="game-header">
+            <h1>德州扑克</h1>
+            <div id="game-info">
+                <span id="round-info">第 1 局</span>
+                <span id="blind-info">小盲: 10 | 大盲: 20</span>
+            </div>
+        </div>
+
+        <div id="poker-table">
+            <div id="community-cards" class="cards-container">
+                <div class="card-placeholder"></div>
+                <div class="card-placeholder"></div>
+                <div class="card-placeholder"></div>
+                <div class="card-placeholder"></div>
+                <div class="card-placeholder"></div>
+            </div>
+            <div id="pot-display">
+                <span>底池: <span id="pot-amount">0</span></span>
+            </div>
+            <div id="current-bet-display">
+                <span>当前下注: <span id="current-bet">0</span></span>
+            </div>
+
+            <div id="player-2" class="player-position left">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-2</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家2</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+            </div>
+
+            <div id="player-3" class="player-position bottom-left">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-3</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家3</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+            </div>
+
+            <div id="player-0" class="player-position bottom">
+                <div class="player-avatar">
+                    <div class="avatar-icon">你</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">你</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+                <div class="blind-indicator"></div>
+            </div>
+
+            <div id="player-4" class="player-position bottom-right">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-4</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家4</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+            </div>
+
+            <div id="player-1" class="player-position right">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-1</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家1</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+            </div>
+        </div>
+
+        <div id="action-panel">
+            <div id="bet-input-container">
+                <label for="bet-amount">加注金额:</label>
+                <input type="number" id="bet-amount" min="0" value="40">
+                <span id="bet-min">最小: 40</span>
+                <span id="bet-max">最大: 10000</span>
+            </div>
+            <div id="action-buttons">
+                <button id="fold-btn" class="action-btn btn-red">弃牌</button>
+                <button id="call-btn" class="action-btn btn-blue">跟注 (0)</button>
+                <button id="raise-btn" class="action-btn btn-green">加注</button>
+            </div>
+        </div>
+
+        <div id="game-log">
+            <div id="log-header">游戏日志</div>
+            <div id="log-content"></div>
+        </div>
+
+        <div id="victory-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2 id="victory-title">恭喜你获胜!</h2>
+                <div id="victory-animation">
+                    <div class="confetti-container"></div>
+                    <div class="trophy">🏆</div>
+                </div>
+                <p id="victory-message">你赢得了 <span id="win-amount">0</span> 筹码!</p>
+                <button id="next-round-btn">下一局</button>
+            </div>
+        </div>
+
+        <div id="start-modal" class="modal">
+            <div class="modal-content">
+                <h2>德州扑克</h2>
+                <p>5人桌游戏</p>
+                <p>初始筹码: 10000</p>
+                <p>小盲注: 10 | 大盲注: 20</p>
+                <p>每10局盲注翻倍</p>
+                <button id="start-game-btn">开始游戏</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/game.js"></script>
+</body>
+</html>

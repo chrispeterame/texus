@@ -1,0 +1,908 @@
+class Card {
+    constructor(suit, value) {
+        this.suit = suit;
+        this.value = value;
+    }
+
+    getDisplayValue() {
+        const valueMap = {
+            11: 'J',
+            12: 'Q',
+            13: 'K',
+            14: 'A'
+        };
+        return valueMap[this.value] || this.value;
+    }
+
+    getSuitSymbol() {
+        const suitMap = {
+            'hearts': '♥',
+            'diamonds': '♦',
+            'clubs': '♣',
+            'spades': '♠'
+        };
+        return suitMap[this.suit];
+    }
+
+    isRed() {
+        return this.suit === 'hearts' || this.suit === 'diamonds';
+    }
+}
+
+class Deck {
+    constructor() {
+        this.cards = [];
+        this.reset();
+    }
+
+    reset() {
+        this.cards = [];
+        const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+        for (let suit of suits) {
+            for (let value = 2; value <= 14; value++) {
+                this.cards.push(new Card(suit, value));
+            }
+        }
+    }
+
+    shuffle() {
+        for (let i = this.cards.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+        }
+    }
+
+    deal() {
+        return this.cards.pop();
+    }
+}
+
+class HandEvaluator {
+    static evaluateHand(cards) {
+        const allCards = [...cards];
+        const combinations = this.getCombinations(allCards, 5);
+        let bestHand = null;
+        let bestScore = -1;
+
+        for (let combo of combinations) {
+            const result = this.evaluateFiveCards(combo);
+            if (result.score > bestScore) {
+                bestScore = result.score;
+                bestHand = result;
+            }
+        }
+
+        return bestHand;
+    }
+
+    static getCombinations(arr, k) {
+        if (k === 1) return arr.map(el => [el]);
+        const result = [];
+        for (let i = 0; i <= arr.length - k; i++) {
+            const head = arr[i];
+            const tailCombos = this.getCombinations(arr.slice(i + 1), k - 1);
+            for (let combo of tailCombos) {
+                result.push([head, ...combo]);
+            }
+        }
+        return result;
+    }
+
+    static evaluateFiveCards(cards) {
+        const values = cards.map(c => c.value).sort((a, b) => b - a);
+        const suits = cards.map(c => c.suit);
+
+        const isFlush = suits.every(s => s === suits[0]);
+        const isStraight = this.isStraight(values);
+        const valueCounts = this.getValueCounts(values);
+        const counts = Object.values(valueCounts).sort((a, b) => b - a);
+
+        if (isFlush && isStraight) {
+            return {
+                rank: '同花顺',
+                score: 9000000 + values[0],
+                highCard: values[0]
+            };
+        }
+
+        if (counts[0] === 4) {
+            const fourValue = parseInt(Object.keys(valueCounts).find(k => valueCounts[k] === 4));
+            const kicker = values.find(v => v !== fourValue);
+            return {
+                rank: '四条',
+                score: 8000000 + fourValue * 100 + kicker,
+                highCard: fourValue
+            };
+        }
+
+        if (counts[0] === 3 && counts[1] === 2) {
+            const threeValue = parseInt(Object.keys(valueCounts).find(k => valueCounts[k] === 3));
+            const pairValue = parseInt(Object.keys(valueCounts).find(k => valueCounts[k] === 2));
+            return {
+                rank: '葫芦',
+                score: 7000000 + threeValue * 100 + pairValue,
+                highCard: threeValue
+            };
+        }
+
+        if (isFlush) {
+            return {
+                rank: '同花',
+                score: 6000000 + this.getHighCardScore(values),
+                highCard: values[0]
+            };
+        }
+
+        if (isStraight) {
+            return {
+                rank: '顺子',
+                score: 5000000 + values[0],
+                highCard: values[0]
+            };
+        }
+
+        if (counts[0] === 3) {
+            const threeValue = parseInt(Object.keys(valueCounts).find(k => valueCounts[k] === 3));
+            const kickers = values.filter(v => v !== threeValue);
+            return {
+                rank: '三条',
+                score: 4000000 + threeValue * 10000 + this.getHighCardScore(kickers),
+                highCard: threeValue
+            };
+        }
+
+        if (counts[0] === 2 && counts[1] === 2) {
+            const pairs = Object.keys(valueCounts).filter(k => valueCounts[k] === 2).map(Number).sort((a, b) => b - a);
+            const kicker = values.find(v => v !== pairs[0] && v !== pairs[1]);
+            return {
+                rank: '两对',
+                score: 3000000 + pairs[0] * 10000 + pairs[1] * 100 + kicker,
+                highCard: pairs[0]
+            };
+        }
+
+        if (counts[0] === 2) {
+            const pairValue = parseInt(Object.keys(valueCounts).find(k => valueCounts[k] === 2));
+            const kickers = values.filter(v => v !== pairValue);
+            return {
+                rank: '一对',
+                score: 2000000 + pairValue * 10000 + this.getHighCardScore(kickers),
+                highCard: pairValue
+            };
+        }
+
+        return {
+            rank: '高牌',
+            score: 1000000 + this.getHighCardScore(values),
+            highCard: values[0]
+        };
+    }
+
+    static isStraight(values) {
+        const sorted = [...values].sort((a, b) => b - a);
+        for (let i = 0; i < sorted.length - 1; i++) {
+            if (sorted[i] - sorted[i + 1] !== 1) {
+                if (sorted[0] === 14 && sorted[1] === 5 && sorted[2] === 4 && sorted[3] === 3 && sorted[4] === 2) {
+                    return true;
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static getValueCounts(values) {
+        const counts = {};
+        for (let v of values) {
+            counts[v] = (counts[v] || 0) + 1;
+        }
+        return counts;
+    }
+
+    static getHighCardScore(values) {
+        const sorted = [...values].sort((a, b) => b - a);
+        let score = 0;
+        for (let i = 0; i < sorted.length; i++) {
+            score += sorted[i] * Math.pow(15, sorted.length - 1 - i);
+        }
+        return score;
+    }
+}
+
+class Player {
+    constructor(id, name, chips, isHuman = false) {
+        this.id = id;
+        this.name = name;
+        this.chips = chips;
+        this.isHuman = isHuman;
+        this.cards = [];
+        this.currentBet = 0;
+        this.totalBetThisRound = 0;
+        this.isFolded = false;
+        this.isAllIn = false;
+    }
+
+    resetForNewHand() {
+        this.cards = [];
+        this.currentBet = 0;
+        this.totalBetThisRound = 0;
+        this.isFolded = false;
+        this.isAllIn = false;
+    }
+
+    placeBet(amount) {
+        const actualBet = Math.min(amount, this.chips);
+        this.chips -= actualBet;
+        this.currentBet += actualBet;
+        this.totalBetThisRound += actualBet;
+        if (this.chips === 0) {
+            this.isAllIn = true;
+        }
+        return actualBet;
+    }
+
+    fold() {
+        this.isFolded = true;
+    }
+}
+
+class AIPlayer extends Player {
+    constructor(id, name, chips) {
+        super(id, name, chips, false);
+        this.aggression = Math.random() * 0.5 + 0.3;
+    }
+
+    makeDecision(gameState) {
+        const { currentBet, communityCards, pot, isPreFlop, isPostFlop } = gameState;
+        const callAmount = currentBet - this.currentBet;
+        
+        const handStrength = this.evaluateHandStrength(communityCards, isPreFlop);
+        
+        if (handStrength < 0.1) {
+            if (callAmount === 0) {
+                return { action: 'check' };
+            }
+            if (callAmount <= this.chips * 0.05) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+
+        if (handStrength > 0.7) {
+            const raiseAmount = Math.max(currentBet * 2, this.chips * 0.3 * this.aggression);
+            if (raiseAmount <= this.chips && raiseAmount > callAmount) {
+                return { action: 'raise', amount: Math.min(raiseAmount, this.chips) };
+            }
+        }
+
+        if (handStrength > 0.4) {
+            if (callAmount <= this.chips * 0.2) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+
+        if (callAmount === 0) {
+            return { action: 'check' };
+        }
+
+        if (callAmount <= this.chips * 0.1) {
+            return { action: 'call', amount: callAmount };
+        }
+
+        return { action: 'fold' };
+    }
+
+    evaluateHandStrength(communityCards, isPreFlop) {
+        if (isPreFlop) {
+            return this.evaluatePreFlopStrength();
+        }
+
+        const allCards = [...this.cards, ...communityCards];
+        const hand = HandEvaluator.evaluateHand(allCards);
+        
+        const rankScores = {
+            '高牌': 0.1,
+            '一对': 0.3,
+            '两对': 0.5,
+            '三条': 0.6,
+            '顺子': 0.75,
+            '同花': 0.8,
+            '葫芦': 0.85,
+            '四条': 0.9,
+            '同花顺': 0.98
+        };
+
+        return rankScores[hand.rank] || 0.1;
+    }
+
+    evaluatePreFlopStrength() {
+        const card1 = this.cards[0];
+        const card2 = this.cards[1];
+        
+        const highCard = Math.max(card1.value, card2.value);
+        const lowCard = Math.min(card1.value, card2.value);
+        const isPair = card1.value === card2.value;
+        const isSuited = card1.suit === card2.suit;
+
+        if (isPair) {
+            if (highCard >= 10) return 0.8;
+            if (highCard >= 7) return 0.6;
+            return 0.4;
+        }
+
+        if (highCard >= 14) {
+            if (lowCard >= 10) return 0.7;
+            if (isSuited) return 0.5;
+            return 0.4;
+        }
+
+        if (highCard >= 10 && lowCard >= 8) {
+            if (isSuited) return 0.5;
+            return 0.35;
+        }
+
+        if (highCard - lowCard === 1 && highCard >= 7) {
+            if (isSuited) return 0.4;
+            return 0.25;
+        }
+
+        return 0.15;
+    }
+}
+
+class TexasHoldemGame {
+    constructor() {
+        this.deck = new Deck();
+        this.players = [];
+        this.communityCards = [];
+        this.pot = 0;
+        this.currentBet = 0;
+        this.round = 0;
+        this.handNumber = 1;
+        this.smallBlind = 10;
+        this.bigBlind = 20;
+        this.dealerPosition = 0;
+        this.currentPlayerIndex = 0;
+        this.gamePhase = 'idle';
+        this.lastRaiser = null;
+        this.actionRoundComplete = false;
+
+        this.initializePlayers();
+        this.bindEvents();
+    }
+
+    initializePlayers() {
+        this.players = [
+            new Player(0, '你', 10000, true),
+            new AIPlayer(1, '玩家1', 10000),
+            new AIPlayer(2, '玩家2', 10000),
+            new AIPlayer(3, '玩家3', 10000),
+            new AIPlayer(4, '玩家4', 10000)
+        ];
+    }
+
+    bindEvents() {
+        document.getElementById('start-game-btn').addEventListener('click', () => this.startGame());
+        document.getElementById('fold-btn').addEventListener('click', () => this.playerAction('fold'));
+        document.getElementById('call-btn').addEventListener('click', () => this.playerAction('call'));
+        document.getElementById('raise-btn').addEventListener('click', () => this.playerAction('raise'));
+        document.getElementById('next-round-btn').addEventListener('click', () => this.startNewRound());
+    }
+
+    startGame() {
+        document.getElementById('start-modal').classList.add('hidden');
+        this.startNewRound();
+    }
+
+    startNewRound() {
+        document.getElementById('victory-modal').classList.add('hidden');
+        
+        if (this.handNumber % 10 === 0 && this.handNumber > 0) {
+            this.smallBlind *= 2;
+            this.bigBlind *= 2;
+            this.logMessage(`盲注翻倍！小盲: ${this.smallBlind}, 大盲: ${this.bigBlind}`);
+        }
+
+        this.deck.reset();
+        this.deck.shuffle();
+        this.communityCards = [];
+        this.pot = 0;
+        this.currentBet = 0;
+        this.round = 0;
+        this.lastRaiser = null;
+        this.actionRoundComplete = false;
+
+        for (let player of this.players) {
+            player.resetForNewHand();
+        }
+
+        this.dealerPosition = (this.dealerPosition + 1) % 5;
+        
+        this.postBlinds();
+        this.dealHoleCards();
+        
+        this.gamePhase = 'preflop';
+        this.currentPlayerIndex = this.getNextActivePlayer((this.dealerPosition + 3) % 5);
+        
+        this.updateUI();
+        this.logMessage(`=== 第 ${this.handNumber} 局开始 ===`);
+        this.logMessage(`小盲注: ${this.smallBlind}, 大盲注: ${this.bigBlind}`);
+        
+        this.processAction();
+    }
+
+    postBlinds() {
+        const smallBlindIndex = (this.dealerPosition + 1) % 5;
+        const bigBlindIndex = (this.dealerPosition + 2) % 5;
+
+        const smallBlindPlayer = this.players[smallBlindIndex];
+        const bigBlindPlayer = this.players[bigBlindIndex];
+
+        smallBlindPlayer.placeBet(this.smallBlind);
+        bigBlindPlayer.placeBet(this.bigBlind);
+
+        this.pot += this.smallBlind + this.bigBlind;
+        this.currentBet = this.bigBlind;
+
+        this.logMessage(`${smallBlindPlayer.name} 下小盲注 ${this.smallBlind}`);
+        this.logMessage(`${bigBlindPlayer.name} 下大盲注 ${this.bigBlind}`);
+    }
+
+    dealHoleCards() {
+        for (let i = 0; i < 2; i++) {
+            for (let player of this.players) {
+                if (player.chips > 0) {
+                    player.cards.push(this.deck.deal());
+                }
+            }
+        }
+    }
+
+    getNextActivePlayer(startIndex) {
+        for (let i = 0; i < 5; i++) {
+            const index = (startIndex + i) % 5;
+            const player = this.players[index];
+            if (!player.isFolded && !player.isAllIn) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    getActivePlayersCount() {
+        return this.players.filter(p => !p.isFolded).length;
+    }
+
+    isActionRoundComplete() {
+        const activePlayers = this.players.filter(p => !p.isFolded && !p.isAllIn);
+        if (activePlayers.length <= 1) return true;
+        
+        const allBetsEqual = activePlayers.every(p => p.currentBet === this.currentBet);
+        const hasLastRaiserActed = this.lastRaiser === null || 
+            (this.players[this.lastRaiser].currentBet === this.currentBet &&
+             this.actionRoundComplete);
+        
+        return allBetsEqual && hasLastRaiserActed;
+    }
+
+    processAction() {
+        if (this.getActivePlayersCount() <= 1) {
+            this.endHand();
+            return;
+        }
+
+        if (this.isActionRoundComplete()) {
+            this.nextPhase();
+            return;
+        }
+
+        const currentPlayer = this.players[this.currentPlayerIndex];
+        
+        if (currentPlayer.isHuman) {
+            this.enablePlayerActions();
+        } else {
+            this.disablePlayerActions();
+            setTimeout(() => {
+                this.processAIAction(currentPlayer);
+            }, 1000);
+        }
+    }
+
+    processAIAction(player) {
+        const gameState = {
+            currentBet: this.currentBet,
+            communityCards: this.communityCards,
+            pot: this.pot,
+            isPreFlop: this.gamePhase === 'preflop',
+            isPostFlop: this.gamePhase !== 'preflop'
+        };
+
+        const decision = player.makeDecision(gameState);
+        this.executeAction(player, decision);
+    }
+
+    executeAction(player, decision) {
+        const { action, amount } = decision;
+
+        switch (action) {
+            case 'fold':
+                player.fold();
+                this.logMessage(`${player.name} 弃牌`);
+                break;
+
+            case 'check':
+                this.logMessage(`${player.name} 过牌`);
+                break;
+
+            case 'call':
+                const callAmount = this.currentBet - player.currentBet;
+                const actualCall = player.placeBet(callAmount);
+                this.pot += actualCall;
+                this.logMessage(`${player.name} 跟注 ${actualCall}`);
+                break;
+
+            case 'raise':
+                const raiseTotal = Math.max(amount, this.currentBet + this.bigBlind);
+                const raiseAmount = raiseTotal - player.currentBet;
+                const actualRaise = player.placeBet(raiseAmount);
+                this.pot += actualRaise;
+                this.currentBet = player.currentBet;
+                this.lastRaiser = player.id;
+                this.actionRoundComplete = false;
+                this.logMessage(`${player.name} 加注到 ${player.currentBet}`);
+                break;
+        }
+
+        if (this.lastRaiser === player.id && action !== 'raise') {
+            this.actionRoundComplete = true;
+        }
+
+        this.updateUI();
+        this.currentPlayerIndex = this.getNextActivePlayer((this.currentPlayerIndex + 1) % 5);
+        
+        if (this.currentPlayerIndex === -1) {
+            this.endHand();
+        } else {
+            this.processAction();
+        }
+    }
+
+    playerAction(action) {
+        const player = this.players[this.currentPlayerIndex];
+        let decision = null;
+
+        switch (action) {
+            case 'fold':
+                decision = { action: 'fold' };
+                break;
+
+            case 'call':
+                const callAmount = this.currentBet - player.currentBet;
+                if (callAmount === 0) {
+                    decision = { action: 'check' };
+                } else {
+                    decision = { action: 'call', amount: callAmount };
+                }
+                break;
+
+            case 'raise':
+                const raiseInput = parseInt(document.getElementById('bet-amount').value);
+                const minRaise = this.currentBet + this.bigBlind;
+                const maxRaise = player.chips + player.currentBet;
+                const raiseAmount = Math.max(minRaise, Math.min(raiseInput, maxRaise));
+                
+                if (raiseAmount > player.currentBet) {
+                    decision = { action: 'raise', amount: raiseAmount };
+                }
+                break;
+        }
+
+        if (decision) {
+            this.disablePlayerActions();
+            this.executeAction(player, decision);
+        }
+    }
+
+    nextPhase() {
+        for (let player of this.players) {
+            player.currentBet = 0;
+        }
+        this.currentBet = 0;
+        this.lastRaiser = null;
+        this.actionRoundComplete = false;
+
+        const phases = ['preflop', 'flop', 'turn', 'river', 'showdown'];
+        const currentPhaseIndex = phases.indexOf(this.gamePhase);
+
+        switch (this.gamePhase) {
+            case 'preflop':
+                this.dealCommunityCards(3);
+                this.gamePhase = 'flop';
+                this.logMessage('--- 翻牌 ---');
+                break;
+
+            case 'flop':
+                this.dealCommunityCards(1);
+                this.gamePhase = 'turn';
+                this.logMessage('--- 转牌 ---');
+                break;
+
+            case 'turn':
+                this.dealCommunityCards(1);
+                this.gamePhase = 'river';
+                this.logMessage('--- 河牌 ---');
+                break;
+
+            case 'river':
+                this.endHand();
+                return;
+        }
+
+        this.currentPlayerIndex = this.getNextActivePlayer((this.dealerPosition + 1) % 5);
+        this.updateUI();
+        this.processAction();
+    }
+
+    dealCommunityCards(count) {
+        for (let i = 0; i < count; i++) {
+            this.communityCards.push(this.deck.deal());
+        }
+    }
+
+    endHand() {
+        this.gamePhase = 'showdown';
+        
+        const activePlayers = this.players.filter(p => !p.isFolded);
+        
+        if (activePlayers.length === 1) {
+            const winner = activePlayers[0];
+            winner.chips += this.pot;
+            this.logMessage(`${winner.name} 赢得 ${this.pot} 筹码!`);
+            this.showVictory(winner, this.pot);
+        } else {
+            this.determineWinners(activePlayers);
+        }
+
+        this.handNumber++;
+        this.updateUI();
+    }
+
+    determineWinners(activePlayers) {
+        let bestScore = -1;
+        let winners = [];
+
+        for (let player of activePlayers) {
+            const allCards = [...player.cards, ...this.communityCards];
+            const hand = HandEvaluator.evaluateHand(allCards);
+            
+            this.logMessage(`${player.name}: ${hand.rank} (${this.formatCards(allCards)})`);
+
+            if (hand.score > bestScore) {
+                bestScore = hand.score;
+                winners = [player];
+            } else if (hand.score === bestScore) {
+                winners.push(player);
+            }
+        }
+
+        const winAmount = Math.floor(this.pot / winners.length);
+        for (let winner of winners) {
+            winner.chips += winAmount;
+            this.logMessage(`${winner.name} 赢得 ${winAmount} 筹码!`);
+        }
+
+        this.showVictory(winners.length === 1 ? winners[0] : winners, winAmount);
+    }
+
+    formatCards(cards) {
+        return cards.map(c => `${c.getDisplayValue()}${c.getSuitSymbol()}`).join(' ');
+    }
+
+    showVictory(winner, amount) {
+        const isHumanWin = (winner instanceof Player && winner.isHuman) ||
+            (Array.isArray(winner) && winner.some(w => w.isHuman));
+
+        if (isHumanWin) {
+            const humanWinner = Array.isArray(winner) ? winner.find(w => w.isHuman) : winner;
+            const winAmount = Array.isArray(winner) ? amount : amount;
+            
+            document.getElementById('victory-title').textContent = '恭喜你获胜!';
+            document.getElementById('win-amount').textContent = winAmount;
+            document.getElementById('victory-modal').classList.remove('hidden');
+            this.createConfetti();
+        } else {
+            setTimeout(() => {
+                this.startNewRound();
+            }, 2000);
+        }
+    }
+
+    createConfetti() {
+        const container = document.querySelector('.confetti-container');
+        container.innerHTML = '';
+        
+        const colors = ['#ff6b6b', '#4ecdc4', '#ffd700', '#90ee90', '#ff69b4', '#9370db'];
+        
+        for (let i = 0; i < 50; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * 100 + '%';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.animationDelay = Math.random() * 2 + 's';
+            confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+            container.appendChild(confetti);
+        }
+    }
+
+    enablePlayerActions() {
+        const player = this.players[this.currentPlayerIndex];
+        const callAmount = this.currentBet - player.currentBet;
+        
+        document.getElementById('fold-btn').disabled = false;
+        document.getElementById('call-btn').disabled = false;
+        document.getElementById('raise-btn').disabled = player.chips <= 0;
+        
+        if (callAmount === 0) {
+            document.getElementById('call-btn').textContent = '过牌';
+        } else {
+            document.getElementById('call-btn').textContent = `跟注 (${Math.min(callAmount, player.chips)})`;
+        }
+
+        const minRaise = this.currentBet + this.bigBlind;
+        const maxRaise = player.chips + player.currentBet;
+        document.getElementById('bet-min').textContent = `最小: ${minRaise}`;
+        document.getElementById('bet-max').textContent = `最大: ${maxRaise}`;
+        document.getElementById('bet-amount').min = minRaise;
+        document.getElementById('bet-amount').max = maxRaise;
+        document.getElementById('bet-amount').value = Math.max(minRaise, Math.min(this.currentBet * 2, maxRaise));
+    }
+
+    disablePlayerActions() {
+        document.getElementById('fold-btn').disabled = true;
+        document.getElementById('call-btn').disabled = true;
+        document.getElementById('raise-btn').disabled = true;
+    }
+
+    updateUI() {
+        document.getElementById('round-info').textContent = `第 ${this.handNumber} 局`;
+        document.getElementById('blind-info').textContent = `小盲: ${this.smallBlind} | 大盲: ${this.bigBlind}`;
+        document.getElementById('pot-amount').textContent = this.pot;
+        document.getElementById('current-bet').textContent = this.currentBet;
+
+        this.updateCommunityCards();
+        this.updatePlayersUI();
+        this.updateBlindIndicators();
+    }
+
+    updateCommunityCards() {
+        const container = document.getElementById('community-cards');
+        const placeholders = container.querySelectorAll('.card-placeholder');
+        
+        placeholders.forEach((placeholder, index) => {
+            if (index < this.communityCards.length) {
+                const card = this.communityCards[index];
+                placeholder.outerHTML = this.createCardHTML(card);
+            }
+        });
+    }
+
+    createCardHTML(card) {
+        const colorClass = card.isRed() ? 'red' : 'black';
+        return `<div class="card ${colorClass} card-deal">
+            <div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>
+        </div>`;
+    }
+
+    updatePlayersUI() {
+        for (let i = 0; i < 5; i++) {
+            const player = this.players[i];
+            const playerElement = document.getElementById(`player-${i}`);
+            const chipsElement = playerElement.querySelector('.chips-value');
+            const betElement = playerElement.querySelector('.bet-value');
+            const cardsContainer = playerElement.querySelector('.player-cards');
+            const statusElement = playerElement.querySelector('.player-status');
+
+            chipsElement.textContent = player.chips;
+            betElement.textContent = player.totalBetThisRound;
+
+            playerElement.classList.remove('active', 'folded');
+            if (i === this.currentPlayerIndex) {
+                playerElement.classList.add('active');
+            }
+            if (player.isFolded) {
+                playerElement.classList.add('folded');
+            }
+
+            if (player.isFolded) {
+                statusElement.textContent = '已弃牌';
+            } else if (player.isAllIn) {
+                statusElement.textContent = 'ALL IN';
+            } else {
+                statusElement.textContent = '';
+            }
+
+            if (player.isHuman || this.gamePhase === 'showdown') {
+                this.showPlayerCards(cardsContainer, player.cards);
+            } else {
+                this.showPlayerCardsBack(cardsContainer);
+            }
+        }
+    }
+
+    showPlayerCards(container, cards) {
+        container.innerHTML = '';
+        for (let card of cards) {
+            const cardElement = document.createElement('div');
+            cardElement.className = `card ${card.isRed() ? 'red' : 'black'} card-deal`;
+            cardElement.innerHTML = `<div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>`;
+            container.appendChild(cardElement);
+        }
+    }
+
+    showPlayerCardsBack(container) {
+        container.innerHTML = `
+            <div class="card back"></div>
+            <div class="card back"></div>
+        `;
+    }
+
+    updateBlindIndicators() {
+        for (let i = 0; i < 5; i++) {
+            const playerElement = document.getElementById(`player-${i}`);
+            const indicator = playerElement.querySelector('.blind-indicator');
+            indicator.className = 'blind-indicator';
+            
+            if (i === (this.dealerPosition + 1) % 5) {
+                indicator.classList.add('small-blind');
+                indicator.textContent = 'S';
+            } else if (i === (this.dealerPosition + 2) % 5) {
+                indicator.classList.add('big-blind');
+                indicator.textContent = 'B';
+            }
+        }
+    }
+
+    logMessage(message) {
+        const logContent = document.getElementById('log-content');
+        const logEntry = document.createElement('div');
+        logEntry.className = 'log-entry';
+        logEntry.innerHTML = this.formatLogMessage(message);
+        logContent.appendChild(logEntry);
+        logContent.scrollTop = logContent.scrollHeight;
+    }
+
+    formatLogMessage(message) {
+        if (message.includes('弃牌')) {
+            const name = message.split(' ')[0];
+            return `<span class="log-player">${name}</span> <span class="log-action">弃牌</span>`;
+        }
+        if (message.includes('跟注')) {
+            const parts = message.split(' ');
+            const name = parts[0];
+            const amount = parts[parts.length - 1];
+            return `<span class="log-player">${name}</span> <span class="log-action">跟注</span> <span class="log-amount">${amount}</span>`;
+        }
+        if (message.includes('加注')) {
+            const parts = message.split(' ');
+            const name = parts[0];
+            const amount = parts[parts.length - 1];
+            return `<span class="log-player">${name}</span> <span class="log-action">加注到</span> <span class="log-amount">${amount}</span>`;
+        }
+        if (message.includes('过牌')) {
+            const name = message.split(' ')[0];
+            return `<span class="log-player">${name}</span> <span class="log-action">过牌</span>`;
+        }
+        if (message.includes('赢得')) {
+            const parts = message.split(' ');
+            const name = parts[0];
+            const amount = parts[1];
+            return `<span class="log-player">${name}</span> <span class="log-action">赢得</span> <span class="log-amount">${amount}</span>`;
+        }
+        return message;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    new TexasHoldemGame();
+});
