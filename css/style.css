@@ -47,15 +47,15 @@ body {
 
 #poker-table {
     position: relative;
-    width: 100%;
-    height: 500px;
+    width: 600px;
+    height: 200px;
     background: radial-gradient(ellipse at center, #0d5c2e 0%, #0a4a24 50%, #073d1c 100%);
-    border-radius: 50%;
-    border: 15px solid #5c3d2e;
+    border-radius: 100px;
+    border: 12px solid #5c3d2e;
     box-shadow: 
         inset 0 0 50px rgba(0, 0, 0, 0.5),
         0 10px 30px rgba(0, 0, 0, 0.7);
-    margin: 0 auto 30px;
+    margin: 0 auto 20px;
 }
 
 #community-cards {
@@ -95,8 +95,16 @@ body {
     bottom: 30%;
 }
 
+.players-container {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
 .player-position {
-    position: absolute;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -105,6 +113,7 @@ body {
     background: rgba(0, 0, 0, 0.5);
     border-radius: 10px;
     transition: all 0.3s ease;
+    min-width: 140px;
 }
 
 .player-position.active {
@@ -116,33 +125,8 @@ body {
     opacity: 0.5;
 }
 
-.player-position.left {
-    top: 50%;
-    left: 20px;
-    transform: translateY(-50%);
-}
-
-.player-position.right {
-    top: 50%;
-    right: 20px;
-    transform: translateY(-50%);
-}
-
-.player-position.bottom {
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
+.player-position.is-human {
     background: rgba(0, 100, 200, 0.6);
-}
-
-.player-position.bottom-left {
-    bottom: 80px;
-    left: 100px;
-}
-
-.player-position.bottom-right {
-    bottom: 80px;
-    right: 100px;
 }
 
 .player-avatar {
@@ -507,4 +491,53 @@ body {
 .winner-highlight {
     animation: highlight 1s ease-in-out 3;
     border-color: #ffd700 !important;
+}
+
+.showdown-info {
+    margin-top: 20px;
+    padding: 15px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 10px;
+    text-align: left;
+}
+
+.showdown-info h3 {
+    color: #ffd700;
+    margin-bottom: 10px;
+    font-size: 18px;
+    text-align: center;
+}
+
+.showdown-player {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    margin: 5px 0;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.showdown-player.winner {
+    background: rgba(255, 215, 0, 0.2);
+    border: 1px solid #ffd700;
+}
+
+.showdown-name {
+    color: #4ecdc4;
+    font-weight: bold;
+    min-width: 60px;
+}
+
+.showdown-cards {
+    color: #fff;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+.showdown-rank {
+    color: #ffd700;
+    font-weight: bold;
+    min-width: 80px;
+    text-align: right;
 }

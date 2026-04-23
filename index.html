@@ -30,8 +30,27 @@
             <div id="current-bet-display">
                 <span>当前下注: <span id="current-bet">0</span></span>
             </div>
+        </div>
 
-            <div id="player-2" class="player-position left">
+        <div class="players-container">
+            <div id="player-1" class="player-position">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-1</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家1</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+                <div class="blind-indicator"></div>
+            </div>
+
+            <div id="player-2" class="player-position">
                 <div class="player-avatar">
                     <div class="avatar-icon">AI-2</div>
                 </div>
@@ -45,25 +64,10 @@
                     <div class="card back"></div>
                 </div>
                 <div class="player-status"></div>
+                <div class="blind-indicator"></div>
             </div>
 
-            <div id="player-3" class="player-position bottom-left">
-                <div class="player-avatar">
-                    <div class="avatar-icon">AI-3</div>
-                </div>
-                <div class="player-info">
-                    <div class="player-name">玩家3</div>
-                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
-                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
-                </div>
-                <div class="player-cards cards-container">
-                    <div class="card back"></div>
-                    <div class="card back"></div>
-                </div>
-                <div class="player-status"></div>
-            </div>
-
-            <div id="player-0" class="player-position bottom">
+            <div id="player-0" class="player-position is-human">
                 <div class="player-avatar">
                     <div class="avatar-icon">你</div>
                 </div>
@@ -80,7 +84,24 @@
                 <div class="blind-indicator"></div>
             </div>
 
-            <div id="player-4" class="player-position bottom-right">
+            <div id="player-3" class="player-position">
+                <div class="player-avatar">
+                    <div class="avatar-icon">AI-3</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">玩家3</div>
+                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
+                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
+                </div>
+                <div class="player-cards cards-container">
+                    <div class="card back"></div>
+                    <div class="card back"></div>
+                </div>
+                <div class="player-status"></div>
+                <div class="blind-indicator"></div>
+            </div>
+
+            <div id="player-4" class="player-position">
                 <div class="player-avatar">
                     <div class="avatar-icon">AI-4</div>
                 </div>
@@ -94,22 +115,7 @@
                     <div class="card back"></div>
                 </div>
                 <div class="player-status"></div>
-            </div>
-
-            <div id="player-1" class="player-position right">
-                <div class="player-avatar">
-                    <div class="avatar-icon">AI-1</div>
-                </div>
-                <div class="player-info">
-                    <div class="player-name">玩家1</div>
-                    <div class="player-chips">筹码: <span class="chips-value">10000</span></div>
-                    <div class="player-bet">下注: <span class="bet-value">0</span></div>
-                </div>
-                <div class="player-cards cards-container">
-                    <div class="card back"></div>
-                    <div class="card back"></div>
-                </div>
-                <div class="player-status"></div>
+                <div class="blind-indicator"></div>
             </div>
         </div>
 
@@ -121,9 +127,9 @@
                 <span id="bet-max">最大: 10000</span>
             </div>
             <div id="action-buttons">
-                <button id="fold-btn" class="action-btn btn-red">弃牌</button>
-                <button id="call-btn" class="action-btn btn-blue">跟注 (0)</button>
-                <button id="raise-btn" class="action-btn btn-green">加注</button>
+                <button id="fold-btn" class="action-btn btn-red" disabled>弃牌</button>
+                <button id="call-btn" class="action-btn btn-blue" disabled>跟注 (0)</button>
+                <button id="raise-btn" class="action-btn btn-green" disabled>加注</button>
             </div>
         </div>
 
