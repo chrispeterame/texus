@@ -136,12 +136,12 @@ body {
 }
 
 .player-position.bottom-left {
-    bottom: 80px;
+    top: 30px;
     left: 100px;
 }
 
 .player-position.bottom-right {
-    bottom: 80px;
+    top: 30px;
     right: 100px;
 }
 

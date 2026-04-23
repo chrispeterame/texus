@@ -1131,7 +1131,12 @@ class TexasHoldemGame {
         const existingCards = container.querySelectorAll('.card:not(.back)');
         
         if (existingCards.length === cards.length && existingCards.length > 0) {
-            return;
+            const firstCard = cards[0];
+            const firstExistingCard = existingCards[0];
+            if (firstExistingCard.textContent.includes(firstCard.getDisplayValue()) && 
+                firstExistingCard.textContent.includes(firstCard.getSuitSymbol())) {
+                return;
+            }
         }
         
         container.innerHTML = '';
