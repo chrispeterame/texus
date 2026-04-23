@@ -249,7 +249,8 @@ class Player {
 class AIPlayer extends Player {
     constructor(id, name, chips) {
         super(id, name, chips, false);
-        this.aggression = Math.random() * 0.5 + 0.3;
+        this.aggression = Math.random() * 0.4 + 0.4;
+        this.bluffChance = Math.random() * 0.15 + 0.05;
     }
 
     makeDecision(gameState) {
@@ -257,40 +258,108 @@ class AIPlayer extends Player {
         const callAmount = currentBet - this.currentBet;
         
         const handStrength = this.evaluateHandStrength(communityCards, isPreFlop);
+        const potOdds = callAmount > 0 ? (pot + callAmount) / callAmount : Infinity;
         
-        if (handStrength < 0.1) {
-            if (callAmount === 0) {
-                return { action: 'check' };
-            }
-            if (callAmount <= this.chips * 0.05) {
-                return { action: 'call', amount: callAmount };
-            }
-            return { action: 'fold' };
-        }
-
-        if (handStrength > 0.7) {
-            const raiseAmount = Math.max(currentBet + 20, this.chips * 0.3 * this.aggression);
-            if (raiseAmount <= this.chips + this.currentBet && raiseAmount > callAmount + this.currentBet) {
-                return { action: 'raise', amount: Math.min(raiseAmount, this.chips + this.currentBet) };
-            }
-        }
-
-        if (handStrength > 0.4) {
-            if (callAmount <= this.chips * 0.2) {
-                return { action: 'call', amount: callAmount };
-            }
-            return { action: 'fold' };
-        }
-
+        const isBluffing = Math.random() < this.bluffChance;
+        const effectiveStrength = isBluffing ? Math.min(handStrength + 0.3, 1.0) : handStrength;
+        
         if (callAmount === 0) {
+            if (effectiveStrength > 0.55) {
+                const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+                if (raiseSize > 0) {
+                    return { action: 'raise', amount: raiseSize };
+                }
+            }
+            
+            if (effectiveStrength > 0.3 && Math.random() < this.aggression) {
+                const minRaise = currentBet + (isPreFlop ? 20 : 40);
+                const raiseSize = Math.min(minRaise, this.chips + this.currentBet);
+                if (raiseSize > currentBet) {
+                    return { action: 'raise', amount: raiseSize };
+                }
+            }
+            
             return { action: 'check' };
         }
-
-        if (callAmount <= this.chips * 0.1) {
+        
+        if (handStrength < 0.15 && !isBluffing) {
+            if (callAmount <= this.chips * 0.03 && potOdds > 10) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (effectiveStrength > 0.7) {
+            const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+            if (raiseSize > currentBet && raiseSize <= this.chips + this.currentBet) {
+                return { action: 'raise', amount: raiseSize };
+            }
             return { action: 'call', amount: callAmount };
         }
-
+        
+        if (effectiveStrength > 0.45) {
+            if (Math.random() < this.aggression * 0.5 && callAmount < this.chips * 0.3) {
+                const raiseSize = Math.max(currentBet * 1.5, currentBet + 40);
+                if (raiseSize <= this.chips + this.currentBet) {
+                    return { action: 'raise', amount: Math.min(raiseSize, this.chips + this.currentBet) };
+                }
+            }
+            
+            if (callAmount <= this.chips * 0.25) {
+                return { action: 'call', amount: callAmount };
+            }
+            if (potOdds > 8) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (handStrength > 0.25) {
+            if (callAmount <= this.chips * 0.1) {
+                return { action: 'call', amount: callAmount };
+            }
+            if (potOdds > 12) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (callAmount <= this.chips * 0.05) {
+            return { action: 'call', amount: callAmount };
+        }
+        
         return { action: 'fold' };
+    }
+
+    calculateRaiseSize(currentBet, handStrength, pot) {
+        const minRaise = currentBet + 20;
+        const maxRaise = this.chips + this.currentBet;
+        
+        if (maxRaise <= currentBet) {
+            return 0;
+        }
+        
+        if (handStrength > 0.9) {
+            const allInChance = Math.random() < 0.3;
+            if (allInChance) {
+                return maxRaise;
+            }
+            return Math.min(currentBet * 2.5, maxRaise);
+        }
+        
+        if (handStrength > 0.75) {
+            const potRaise = pot * 0.6;
+            const betRaise = currentBet * 2;
+            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
+        }
+        
+        if (handStrength > 0.55) {
+            const potRaise = pot * 0.4;
+            const betRaise = currentBet * 1.5;
+            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
+        }
+        
+        return Math.min(minRaise * 1.2, maxRaise);
     }
 
     evaluateHandStrength(communityCards, isPreFlop) {
@@ -301,6 +370,15 @@ class AIPlayer extends Player {
         const allCards = [...this.cards, ...communityCards];
         const hand = HandEvaluator.evaluateHand(allCards);
         
+        const baseStrength = this.getBaseHandStrength(hand.rank);
+        
+        const kickerBonus = this.calculateKickerBonus(hand, allCards);
+        const drawPotential = this.calculateDrawPotential(allCards, communityCards);
+        
+        return Math.min(baseStrength + kickerBonus + drawPotential, 1.0);
+    }
+
+    getBaseHandStrength(rank) {
         const rankScores = {
             '高牌': 0.1,
             '一对': 0.3,
@@ -308,12 +386,85 @@ class AIPlayer extends Player {
             '三条': 0.6,
             '顺子': 0.75,
             '同花': 0.8,
-            '葫芦': 0.85,
-            '四条': 0.9,
-            '同花顺': 0.98
+            '葫芦': 0.88,
+            '四条': 0.95,
+            '同花顺': 1.0
         };
+        return rankScores[rank] || 0.1;
+    }
 
-        return rankScores[hand.rank] || 0.1;
+    calculateKickerBonus(hand, allCards) {
+        const values = allCards.map(c => c.value).sort((a, b) => b - a);
+        const highCard = values[0];
+        
+        if (hand.rank === '一对' || hand.rank === '高牌') {
+            if (highCard >= 14) return 0.15;
+            if (highCard >= 13) return 0.1;
+            if (highCard >= 12) return 0.07;
+            if (highCard >= 11) return 0.05;
+            if (highCard >= 10) return 0.03;
+        }
+        
+        if (hand.rank === '两对') {
+            if (hand.highCard >= 12) return 0.08;
+            if (hand.highCard >= 10) return 0.05;
+        }
+        
+        if (hand.rank === '三条') {
+            if (hand.highCard >= 10) return 0.05;
+        }
+        
+        return 0;
+    }
+
+    calculateDrawPotential(allCards, communityCards) {
+        if (communityCards.length >= 5) return 0;
+        
+        let bonus = 0;
+        
+        const suitCounts = { hearts: 0, diamonds: 0, clubs: 0, spades: 0 };
+        for (let card of allCards) {
+            suitCounts[card.suit]++;
+        }
+        
+        const maxSuitCount = Math.max(...Object.values(suitCounts));
+        if (maxSuitCount === 4) {
+            bonus += 0.15;
+        } else if (maxSuitCount === 3 && communityCards.length <= 3) {
+            bonus += 0.05;
+        }
+        
+        const values = allCards.map(c => c.value).sort((a, b) => a - b);
+        const uniqueValues = [...new Set(values)];
+        const gaps = this.countStraightGaps(uniqueValues);
+        
+        if (gaps <= 1 && uniqueValues.length >= 4) {
+            bonus += 0.12;
+        } else if (gaps <= 2 && uniqueValues.length >= 4) {
+            bonus += 0.05;
+        }
+        
+        return bonus;
+    }
+
+    countStraightGaps(values) {
+        if (values.length < 4) return 99;
+        
+        let minGaps = 99;
+        for (let i = 0; i <= values.length - 4; i++) {
+            const window = values.slice(i, i + 4);
+            const gap = window[3] - window[0] - 3;
+            minGaps = Math.min(minGaps, gap);
+            
+            if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(4)) {
+                return 0;
+            }
+            if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(5)) {
+                return 1;
+            }
+        }
+        
+        return minGaps;
     }
 
     evaluatePreFlopStrength() {
@@ -324,27 +475,58 @@ class AIPlayer extends Player {
         const lowCard = Math.min(card1.value, card2.value);
         const isPair = card1.value === card2.value;
         const isSuited = card1.suit === card2.suit;
+        const gap = highCard - lowCard;
 
         if (isPair) {
-            if (highCard >= 10) return 0.8;
+            if (highCard >= 14) return 0.95;
+            if (highCard >= 13) return 0.9;
+            if (highCard >= 12) return 0.85;
+            if (highCard >= 11) return 0.8;
+            if (highCard >= 10) return 0.75;
+            if (highCard >= 9) return 0.7;
             if (highCard >= 7) return 0.6;
+            if (highCard >= 5) return 0.5;
             return 0.4;
         }
 
+        const connectorBonus = gap <= 1 ? 0.08 : (gap <= 2 ? 0.04 : 0);
+        const suitedBonus = isSuited ? 0.05 : 0;
+        
         if (highCard >= 14) {
-            if (lowCard >= 10) return 0.7;
-            if (isSuited) return 0.5;
-            return 0.4;
+            if (lowCard >= 13) return 0.85 + suitedBonus;
+            if (lowCard >= 12) return 0.8 + suitedBonus;
+            if (lowCard >= 11) return 0.75 + suitedBonus;
+            if (lowCard >= 10) return 0.7 + suitedBonus;
+            return 0.55 + suitedBonus;
         }
 
-        if (highCard >= 10 && lowCard >= 8) {
-            if (isSuited) return 0.5;
-            return 0.35;
+        if (highCard >= 13) {
+            if (lowCard >= 12) return 0.75 + suitedBonus + connectorBonus;
+            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            return 0.45 + suitedBonus;
         }
 
-        if (highCard - lowCard === 1 && highCard >= 7) {
-            if (isSuited) return 0.4;
-            return 0.25;
+        if (highCard >= 12) {
+            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            return 0.4 + suitedBonus;
+        }
+
+        if (highCard >= 11) {
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
+            return 0.35 + suitedBonus;
+        }
+
+        if (highCard >= 10) {
+            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
+            if (lowCard >= 8) return 0.5 + suitedBonus + connectorBonus;
+            return 0.3 + suitedBonus;
+        }
+
+        if (gap <= 2 && highCard >= 7) {
+            return 0.35 + suitedBonus + connectorBonus;
         }
 
         return 0.15;
@@ -708,7 +890,15 @@ class TexasHoldemGame {
             const winner = activePlayers[0];
             winner.chips += this.pot;
             this.logMessage(`${winner.name} 赢得 ${this.pot} 筹码!`);
-            this.showVictory(winner, this.pot);
+            
+            const showdownInfo = [{
+                name: winner.name,
+                cards: this.formatCards(winner.cards),
+                rank: '对手弃牌',
+                isWinner: true
+            }];
+            
+            this.showVictory(winner, this.pot, showdownInfo);
         } else {
             this.determineWinners(activePlayers);
         }
@@ -720,12 +910,21 @@ class TexasHoldemGame {
     determineWinners(activePlayers) {
         let bestScore = -1;
         let winners = [];
+        let showdownInfo = [];
 
         for (let player of activePlayers) {
             const allCards = [...player.cards, ...this.communityCards];
             const hand = HandEvaluator.evaluateHand(allCards);
             
             this.logMessage(`${player.name}: ${hand.rank} (${this.formatCards(allCards)})`);
+            
+            showdownInfo.push({
+                name: player.name,
+                cards: this.formatCards(allCards),
+                rank: hand.rank,
+                score: hand.score,
+                isWinner: false
+            });
 
             if (hand.score > bestScore) {
                 bestScore = hand.score;
@@ -735,33 +934,66 @@ class TexasHoldemGame {
             }
         }
 
+        for (let info of showdownInfo) {
+            info.isWinner = winners.some(w => w.name === info.name);
+        }
+        
+        showdownInfo.sort((a, b) => b.score - a.score);
+
         const winAmount = Math.floor(this.pot / winners.length);
         for (let winner of winners) {
             winner.chips += winAmount;
             this.logMessage(`${winner.name} 赢得 ${winAmount} 筹码!`);
         }
 
-        this.showVictory(winners.length === 1 ? winners[0] : winners, winAmount);
+        this.showVictory(winners.length === 1 ? winners[0] : winners, winAmount, showdownInfo);
     }
 
     formatCards(cards) {
         return cards.map(c => `${c.getDisplayValue()}${c.getSuitSymbol()}`).join(' ');
     }
 
-    showVictory(winner, amount) {
+    showVictory(winner, amount, showdownInfo) {
         const isHumanWin = (winner instanceof Player && winner.isHuman) ||
             (Array.isArray(winner) && winner.some(w => w.isHuman));
-
+        
+        let winMessage = '';
         if (isHumanWin) {
             document.getElementById('victory-title').textContent = '恭喜你获胜!';
-            document.getElementById('win-amount').textContent = amount;
-            document.getElementById('victory-modal').classList.remove('hidden');
-            this.createConfetti();
+            winMessage = `你赢得了 <span id="win-amount">${amount}</span> 筹码!`;
+        } else if (Array.isArray(winner) && winner.length > 1) {
+            document.getElementById('victory-title').textContent = '平局!';
+            winMessage = `平分 <span id="win-amount">${amount}</span> 筹码!`;
         } else {
-            this.logMessage('2秒后开始下一局...');
-            setTimeout(() => {
-                this.startNewRound();
-            }, 2500);
+            document.getElementById('victory-title').textContent = `${winner.name} 获胜!`;
+            winMessage = `${winner.name} 赢得了 <span id="win-amount">${amount}</span> 筹码!`;
+        }
+        
+        document.getElementById('win-amount').textContent = amount;
+        
+        if (showdownInfo && showdownInfo.length > 0) {
+            let showdownHtml = '<div class="showdown-info"><h3>比牌结果</h3>';
+            for (let info of showdownInfo) {
+                const isWinner = info.isWinner ? 'winner' : '';
+                showdownHtml += `<div class="showdown-player ${isWinner}">
+                    <span class="showdown-name">${info.name}</span>
+                    <span class="showdown-cards">${info.cards}</span>
+                    <span class="showdown-rank">${info.rank}</span>
+                </div>`;
+            }
+            showdownHtml += '</div>';
+            
+            const messageEl = document.querySelector('#victory-modal p');
+            messageEl.innerHTML = winMessage + showdownHtml;
+        } else {
+            const messageEl = document.querySelector('#victory-modal p');
+            messageEl.innerHTML = winMessage;
+        }
+        
+        document.getElementById('victory-modal').classList.remove('hidden');
+        
+        if (isHumanWin) {
+            this.createConfetti();
         }
     }
 
