@@ -47,15 +47,15 @@ body {
 
 #poker-table {
     position: relative;
-    width: 100%;
-    height: 500px;
+    width: 600px;
+    height: 200px;
     background: radial-gradient(ellipse at center, #0d5c2e 0%, #0a4a24 50%, #073d1c 100%);
-    border-radius: 50%;
-    border: 15px solid #5c3d2e;
+    border-radius: 100px;
+    border: 12px solid #5c3d2e;
     box-shadow: 
         inset 0 0 50px rgba(0, 0, 0, 0.5),
         0 10px 30px rgba(0, 0, 0, 0.7);
-    margin: 200px auto 240px;
+    margin: 0 auto 20px;
 }
 
 #community-cards {
@@ -95,8 +95,16 @@ body {
     bottom: 30%;
 }
 
+.players-container {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
 .player-position {
-    position: absolute;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -105,6 +113,7 @@ body {
     background: rgba(0, 0, 0, 0.5);
     border-radius: 10px;
     transition: all 0.3s ease;
+    min-width: 140px;
 }
 
 .player-position.active {
@@ -116,33 +125,8 @@ body {
     opacity: 0.5;
 }
 
-.player-position.left {
-    top: 50%;
-    left: -180px;
-    transform: translateY(-50%);
-}
-
-.player-position.right {
-    top: 50%;
-    right: -180px;
-    transform: translateY(-50%);
-}
-
-.player-position.bottom {
-    bottom: -240px;
-    left: 50%;
-    transform: translateX(-50%);
+.player-position.is-human {
     background: rgba(0, 100, 200, 0.6);
-}
-
-.player-position.bottom-left {
-    top: -240px;
-    left: 100px;
-}
-
-.player-position.bottom-right {
-    top: -240px;
-    right: 100px;
 }
 
 .player-avatar {
