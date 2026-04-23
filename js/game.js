@@ -249,8 +249,8 @@ class Player {
 class AIPlayer extends Player {
     constructor(id, name, chips) {
         super(id, name, chips, false);
-        this.aggression = Math.random() * 0.4 + 0.4;
-        this.bluffChance = Math.random() * 0.15 + 0.05;
+        this.aggression = Math.random() * 0.2 + 0.15;
+        this.bluffChance = Math.random() * 0.08 + 0.02;
     }
 
     makeDecision(gameState) {
@@ -261,35 +261,52 @@ class AIPlayer extends Player {
         const potOdds = callAmount > 0 ? (pot + callAmount) / callAmount : Infinity;
         
         const isBluffing = Math.random() < this.bluffChance;
-        const effectiveStrength = isBluffing ? Math.min(handStrength + 0.3, 1.0) : handStrength;
+        const effectiveStrength = isBluffing ? Math.min(handStrength + 0.15, 1.0) : handStrength;
         
         if (callAmount === 0) {
-            if (effectiveStrength > 0.55) {
-                const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
-                if (raiseSize > 0) {
-                    return { action: 'raise', amount: raiseSize };
+            if (isPreFlop) {
+                if (effectiveStrength > 0.75) {
+                    const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+                    if (raiseSize > 0 && raiseSize > currentBet) {
+                        return { action: 'raise', amount: raiseSize };
+                    }
                 }
-            }
-            
-            if (effectiveStrength > 0.3 && Math.random() < this.aggression) {
-                const minRaise = currentBet + (isPreFlop ? 20 : 40);
-                const raiseSize = Math.min(minRaise, this.chips + this.currentBet);
-                if (raiseSize > currentBet) {
-                    return { action: 'raise', amount: raiseSize };
+                
+                if (effectiveStrength > 0.5 && Math.random() < this.aggression * 0.3) {
+                    const minRaise = currentBet + 20;
+                    if (minRaise <= this.chips + this.currentBet) {
+                        return { action: 'raise', amount: minRaise };
+                    }
                 }
+                
+                return { action: 'check' };
+            } else {
+                if (effectiveStrength > 0.7) {
+                    const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+                    if (raiseSize > 0 && raiseSize > currentBet) {
+                        return { action: 'raise', amount: raiseSize };
+                    }
+                }
+                
+                if (effectiveStrength > 0.55 && Math.random() < this.aggression * 0.5) {
+                    const minRaise = currentBet + 40;
+                    if (minRaise <= this.chips + this.currentBet) {
+                        return { action: 'raise', amount: Math.min(minRaise, this.chips + this.currentBet) };
+                    }
+                }
+                
+                return { action: 'check' };
             }
-            
-            return { action: 'check' };
         }
         
         if (handStrength < 0.15 && !isBluffing) {
-            if (callAmount <= this.chips * 0.03 && potOdds > 10) {
+            if (callAmount <= this.chips * 0.02 && potOdds > 15) {
                 return { action: 'call', amount: callAmount };
             }
             return { action: 'fold' };
         }
         
-        if (effectiveStrength > 0.7) {
+        if (effectiveStrength > 0.75) {
             const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
             if (raiseSize > currentBet && raiseSize <= this.chips + this.currentBet) {
                 return { action: 'raise', amount: raiseSize };
@@ -297,34 +314,34 @@ class AIPlayer extends Player {
             return { action: 'call', amount: callAmount };
         }
         
-        if (effectiveStrength > 0.45) {
-            if (Math.random() < this.aggression * 0.5 && callAmount < this.chips * 0.3) {
-                const raiseSize = Math.max(currentBet * 1.5, currentBet + 40);
+        if (effectiveStrength > 0.55) {
+            if (Math.random() < this.aggression * 0.25 && callAmount < this.chips * 0.15) {
+                const raiseSize = Math.max(currentBet * 1.3, currentBet + 40);
                 if (raiseSize <= this.chips + this.currentBet) {
                     return { action: 'raise', amount: Math.min(raiseSize, this.chips + this.currentBet) };
                 }
             }
             
-            if (callAmount <= this.chips * 0.25) {
+            if (callAmount <= this.chips * 0.2) {
                 return { action: 'call', amount: callAmount };
             }
-            if (potOdds > 8) {
-                return { action: 'call', amount: callAmount };
-            }
-            return { action: 'fold' };
-        }
-        
-        if (handStrength > 0.25) {
-            if (callAmount <= this.chips * 0.1) {
-                return { action: 'call', amount: callAmount };
-            }
-            if (potOdds > 12) {
+            if (potOdds > 10) {
                 return { action: 'call', amount: callAmount };
             }
             return { action: 'fold' };
         }
         
-        if (callAmount <= this.chips * 0.05) {
+        if (handStrength > 0.3) {
+            if (callAmount <= this.chips * 0.08) {
+                return { action: 'call', amount: callAmount };
+            }
+            if (potOdds > 15) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (callAmount <= this.chips * 0.03) {
             return { action: 'call', amount: callAmount };
         }
         
@@ -339,27 +356,27 @@ class AIPlayer extends Player {
             return 0;
         }
         
-        if (handStrength > 0.9) {
-            const allInChance = Math.random() < 0.3;
+        if (handStrength > 0.92) {
+            const allInChance = Math.random() < 0.15;
             if (allInChance) {
                 return maxRaise;
             }
-            return Math.min(currentBet * 2.5, maxRaise);
+            return Math.min(currentBet * 2, maxRaise);
         }
         
-        if (handStrength > 0.75) {
-            const potRaise = pot * 0.6;
-            const betRaise = currentBet * 2;
-            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
-        }
-        
-        if (handStrength > 0.55) {
+        if (handStrength > 0.8) {
             const potRaise = pot * 0.4;
-            const betRaise = currentBet * 1.5;
+            const betRaise = currentBet * 1.75;
             return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
         }
         
-        return Math.min(minRaise * 1.2, maxRaise);
+        if (handStrength > 0.7) {
+            const potRaise = pot * 0.25;
+            const betRaise = currentBet * 1.4;
+            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
+        }
+        
+        return Math.min(minRaise, maxRaise);
     }
 
     evaluateHandStrength(communityCards, isPreFlop) {
@@ -380,17 +397,17 @@ class AIPlayer extends Player {
 
     getBaseHandStrength(rank) {
         const rankScores = {
-            '高牌': 0.1,
-            '一对': 0.3,
-            '两对': 0.5,
-            '三条': 0.6,
-            '顺子': 0.75,
-            '同花': 0.8,
-            '葫芦': 0.88,
-            '四条': 0.95,
+            '高牌': 0.08,
+            '一对': 0.25,
+            '两对': 0.45,
+            '三条': 0.55,
+            '顺子': 0.7,
+            '同花': 0.75,
+            '葫芦': 0.85,
+            '四条': 0.93,
             '同花顺': 1.0
         };
-        return rankScores[rank] || 0.1;
+        return rankScores[rank] || 0.08;
     }
 
     calculateKickerBonus(hand, allCards) {
@@ -398,20 +415,20 @@ class AIPlayer extends Player {
         const highCard = values[0];
         
         if (hand.rank === '一对' || hand.rank === '高牌') {
-            if (highCard >= 14) return 0.15;
-            if (highCard >= 13) return 0.1;
-            if (highCard >= 12) return 0.07;
-            if (highCard >= 11) return 0.05;
-            if (highCard >= 10) return 0.03;
+            if (highCard >= 14) return 0.1;
+            if (highCard >= 13) return 0.07;
+            if (highCard >= 12) return 0.05;
+            if (highCard >= 11) return 0.03;
+            if (highCard >= 10) return 0.02;
         }
         
         if (hand.rank === '两对') {
-            if (hand.highCard >= 12) return 0.08;
-            if (hand.highCard >= 10) return 0.05;
+            if (hand.highCard >= 12) return 0.05;
+            if (hand.highCard >= 10) return 0.03;
         }
         
         if (hand.rank === '三条') {
-            if (hand.highCard >= 10) return 0.05;
+            if (hand.highCard >= 10) return 0.03;
         }
         
         return 0;
@@ -429,9 +446,7 @@ class AIPlayer extends Player {
         
         const maxSuitCount = Math.max(...Object.values(suitCounts));
         if (maxSuitCount === 4) {
-            bonus += 0.15;
-        } else if (maxSuitCount === 3 && communityCards.length <= 3) {
-            bonus += 0.05;
+            bonus += 0.08;
         }
         
         const values = allCards.map(c => c.value).sort((a, b) => a - b);
@@ -439,9 +454,7 @@ class AIPlayer extends Player {
         const gaps = this.countStraightGaps(uniqueValues);
         
         if (gaps <= 1 && uniqueValues.length >= 4) {
-            bonus += 0.12;
-        } else if (gaps <= 2 && uniqueValues.length >= 4) {
-            bonus += 0.05;
+            bonus += 0.06;
         }
         
         return bonus;
@@ -459,9 +472,6 @@ class AIPlayer extends Player {
             if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(4)) {
                 return 0;
             }
-            if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(5)) {
-                return 1;
-            }
         }
         
         return minGaps;
@@ -478,58 +488,58 @@ class AIPlayer extends Player {
         const gap = highCard - lowCard;
 
         if (isPair) {
-            if (highCard >= 14) return 0.95;
-            if (highCard >= 13) return 0.9;
-            if (highCard >= 12) return 0.85;
-            if (highCard >= 11) return 0.8;
-            if (highCard >= 10) return 0.75;
-            if (highCard >= 9) return 0.7;
-            if (highCard >= 7) return 0.6;
-            if (highCard >= 5) return 0.5;
-            return 0.4;
+            if (highCard >= 14) return 0.92;
+            if (highCard >= 13) return 0.85;
+            if (highCard >= 12) return 0.78;
+            if (highCard >= 11) return 0.7;
+            if (highCard >= 10) return 0.62;
+            if (highCard >= 9) return 0.55;
+            if (highCard >= 7) return 0.45;
+            if (highCard >= 5) return 0.35;
+            return 0.28;
         }
 
-        const connectorBonus = gap <= 1 ? 0.08 : (gap <= 2 ? 0.04 : 0);
-        const suitedBonus = isSuited ? 0.05 : 0;
+        const connectorBonus = gap <= 1 ? 0.05 : (gap <= 2 ? 0.02 : 0);
+        const suitedBonus = isSuited ? 0.03 : 0;
         
         if (highCard >= 14) {
-            if (lowCard >= 13) return 0.85 + suitedBonus;
-            if (lowCard >= 12) return 0.8 + suitedBonus;
-            if (lowCard >= 11) return 0.75 + suitedBonus;
-            if (lowCard >= 10) return 0.7 + suitedBonus;
-            return 0.55 + suitedBonus;
+            if (lowCard >= 13) return 0.8 + suitedBonus + connectorBonus;
+            if (lowCard >= 12) return 0.72 + suitedBonus + connectorBonus;
+            if (lowCard >= 11) return 0.65 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.58 + suitedBonus + connectorBonus;
+            return 0.42 + suitedBonus;
         }
 
         if (highCard >= 13) {
-            if (lowCard >= 12) return 0.75 + suitedBonus + connectorBonus;
-            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
-            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
-            return 0.45 + suitedBonus;
-        }
-
-        if (highCard >= 12) {
-            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
-            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
-            return 0.4 + suitedBonus;
-        }
-
-        if (highCard >= 11) {
-            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
-            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
+            if (lowCard >= 12) return 0.68 + suitedBonus + connectorBonus;
+            if (lowCard >= 11) return 0.6 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.52 + suitedBonus + connectorBonus;
             return 0.35 + suitedBonus;
         }
 
-        if (highCard >= 10) {
-            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
-            if (lowCard >= 8) return 0.5 + suitedBonus + connectorBonus;
+        if (highCard >= 12) {
+            if (lowCard >= 11) return 0.62 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.54 + suitedBonus + connectorBonus;
             return 0.3 + suitedBonus;
         }
 
-        if (gap <= 2 && highCard >= 7) {
-            return 0.35 + suitedBonus + connectorBonus;
+        if (highCard >= 11) {
+            if (lowCard >= 10) return 0.55 + suitedBonus + connectorBonus;
+            if (lowCard >= 9) return 0.45 + suitedBonus + connectorBonus;
+            return 0.28 + suitedBonus;
         }
 
-        return 0.15;
+        if (highCard >= 10) {
+            if (lowCard >= 9) return 0.45 + suitedBonus + connectorBonus;
+            if (lowCard >= 8) return 0.38 + suitedBonus + connectorBonus;
+            return 0.25 + suitedBonus;
+        }
+
+        if (gap <= 2 && highCard >= 7) {
+            return 0.25 + suitedBonus + connectorBonus;
+        }
+
+        return 0.1;
     }
 }
 
