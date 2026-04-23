@@ -249,48 +249,117 @@ class Player {
 class AIPlayer extends Player {
     constructor(id, name, chips) {
         super(id, name, chips, false);
-        this.aggression = Math.random() * 0.5 + 0.3;
+        this.aggression = Math.random() * 0.4 + 0.4;
+        this.bluffChance = Math.random() * 0.15 + 0.05;
     }
 
     makeDecision(gameState) {
-        const { currentBet, communityCards, pot, isPreFlop, isPostFlop } = gameState;
+        const { currentBet, communityCards, pot, isPreFlop } = gameState;
         const callAmount = currentBet - this.currentBet;
         
         const handStrength = this.evaluateHandStrength(communityCards, isPreFlop);
+        const potOdds = callAmount > 0 ? (pot + callAmount) / callAmount : Infinity;
         
-        if (handStrength < 0.1) {
-            if (callAmount === 0) {
-                return { action: 'check' };
-            }
-            if (callAmount <= this.chips * 0.05) {
-                return { action: 'call', amount: callAmount };
-            }
-            return { action: 'fold' };
-        }
-
-        if (handStrength > 0.7) {
-            const raiseAmount = Math.max(currentBet * 2, this.chips * 0.3 * this.aggression);
-            if (raiseAmount <= this.chips && raiseAmount > callAmount) {
-                return { action: 'raise', amount: Math.min(raiseAmount, this.chips) };
-            }
-        }
-
-        if (handStrength > 0.4) {
-            if (callAmount <= this.chips * 0.2) {
-                return { action: 'call', amount: callAmount };
-            }
-            return { action: 'fold' };
-        }
-
+        const isBluffing = Math.random() < this.bluffChance;
+        const effectiveStrength = isBluffing ? Math.min(handStrength + 0.3, 1.0) : handStrength;
+        
         if (callAmount === 0) {
+            if (effectiveStrength > 0.55) {
+                const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+                if (raiseSize > 0) {
+                    return { action: 'raise', amount: raiseSize };
+                }
+            }
+            
+            if (effectiveStrength > 0.3 && Math.random() < this.aggression) {
+                const minRaise = currentBet + (isPreFlop ? 20 : 40);
+                const raiseSize = Math.min(minRaise, this.chips + this.currentBet);
+                if (raiseSize > currentBet) {
+                    return { action: 'raise', amount: raiseSize };
+                }
+            }
+            
             return { action: 'check' };
         }
-
-        if (callAmount <= this.chips * 0.1) {
+        
+        if (handStrength < 0.15 && !isBluffing) {
+            if (callAmount <= this.chips * 0.03 && potOdds > 10) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (effectiveStrength > 0.7) {
+            const raiseSize = this.calculateRaiseSize(currentBet, effectiveStrength, pot);
+            if (raiseSize > currentBet && raiseSize <= this.chips + this.currentBet) {
+                return { action: 'raise', amount: raiseSize };
+            }
             return { action: 'call', amount: callAmount };
         }
-
+        
+        if (effectiveStrength > 0.45) {
+            if (Math.random() < this.aggression * 0.5 && callAmount < this.chips * 0.3) {
+                const raiseSize = Math.max(currentBet * 1.5, currentBet + 40);
+                if (raiseSize <= this.chips + this.currentBet) {
+                    return { action: 'raise', amount: Math.min(raiseSize, this.chips + this.currentBet) };
+                }
+            }
+            
+            if (callAmount <= this.chips * 0.25) {
+                return { action: 'call', amount: callAmount };
+            }
+            if (potOdds > 8) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (handStrength > 0.25) {
+            if (callAmount <= this.chips * 0.1) {
+                return { action: 'call', amount: callAmount };
+            }
+            if (potOdds > 12) {
+                return { action: 'call', amount: callAmount };
+            }
+            return { action: 'fold' };
+        }
+        
+        if (callAmount <= this.chips * 0.05) {
+            return { action: 'call', amount: callAmount };
+        }
+        
         return { action: 'fold' };
+    }
+
+    calculateRaiseSize(currentBet, handStrength, pot) {
+        const minRaise = currentBet + 20;
+        const maxRaise = this.chips + this.currentBet;
+        
+        if (maxRaise <= currentBet) {
+            return 0;
+        }
+        
+        if (handStrength > 0.9) {
+            const allInChance = Math.random() < 0.3;
+            if (allInChance) {
+                return maxRaise;
+            }
+            return Math.min(currentBet * 2.5, maxRaise);
+        }
+        
+        if (handStrength > 0.75) {
+            const potRaise = pot * 0.6;
+            const betRaise = currentBet * 2;
+            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
+        }
+        
+        if (handStrength > 0.55) {
+            const potRaise = pot * 0.4;
+            const betRaise = currentBet * 1.5;
+            return Math.min(Math.max(minRaise, Math.max(potRaise, betRaise)), maxRaise);
+        }
+        
+        return Math.min(minRaise * 1.2, maxRaise);
     }
 
     evaluateHandStrength(communityCards, isPreFlop) {
@@ -301,6 +370,15 @@ class AIPlayer extends Player {
         const allCards = [...this.cards, ...communityCards];
         const hand = HandEvaluator.evaluateHand(allCards);
         
+        const baseStrength = this.getBaseHandStrength(hand.rank);
+        
+        const kickerBonus = this.calculateKickerBonus(hand, allCards);
+        const drawPotential = this.calculateDrawPotential(allCards, communityCards);
+        
+        return Math.min(baseStrength + kickerBonus + drawPotential, 1.0);
+    }
+
+    getBaseHandStrength(rank) {
         const rankScores = {
             '高牌': 0.1,
             '一对': 0.3,
@@ -308,12 +386,85 @@ class AIPlayer extends Player {
             '三条': 0.6,
             '顺子': 0.75,
             '同花': 0.8,
-            '葫芦': 0.85,
-            '四条': 0.9,
-            '同花顺': 0.98
+            '葫芦': 0.88,
+            '四条': 0.95,
+            '同花顺': 1.0
         };
+        return rankScores[rank] || 0.1;
+    }
 
-        return rankScores[hand.rank] || 0.1;
+    calculateKickerBonus(hand, allCards) {
+        const values = allCards.map(c => c.value).sort((a, b) => b - a);
+        const highCard = values[0];
+        
+        if (hand.rank === '一对' || hand.rank === '高牌') {
+            if (highCard >= 14) return 0.15;
+            if (highCard >= 13) return 0.1;
+            if (highCard >= 12) return 0.07;
+            if (highCard >= 11) return 0.05;
+            if (highCard >= 10) return 0.03;
+        }
+        
+        if (hand.rank === '两对') {
+            if (hand.highCard >= 12) return 0.08;
+            if (hand.highCard >= 10) return 0.05;
+        }
+        
+        if (hand.rank === '三条') {
+            if (hand.highCard >= 10) return 0.05;
+        }
+        
+        return 0;
+    }
+
+    calculateDrawPotential(allCards, communityCards) {
+        if (communityCards.length >= 5) return 0;
+        
+        let bonus = 0;
+        
+        const suitCounts = { hearts: 0, diamonds: 0, clubs: 0, spades: 0 };
+        for (let card of allCards) {
+            suitCounts[card.suit]++;
+        }
+        
+        const maxSuitCount = Math.max(...Object.values(suitCounts));
+        if (maxSuitCount === 4) {
+            bonus += 0.15;
+        } else if (maxSuitCount === 3 && communityCards.length <= 3) {
+            bonus += 0.05;
+        }
+        
+        const values = allCards.map(c => c.value).sort((a, b) => a - b);
+        const uniqueValues = [...new Set(values)];
+        const gaps = this.countStraightGaps(uniqueValues);
+        
+        if (gaps <= 1 && uniqueValues.length >= 4) {
+            bonus += 0.12;
+        } else if (gaps <= 2 && uniqueValues.length >= 4) {
+            bonus += 0.05;
+        }
+        
+        return bonus;
+    }
+
+    countStraightGaps(values) {
+        if (values.length < 4) return 99;
+        
+        let minGaps = 99;
+        for (let i = 0; i <= values.length - 4; i++) {
+            const window = values.slice(i, i + 4);
+            const gap = window[3] - window[0] - 3;
+            minGaps = Math.min(minGaps, gap);
+            
+            if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(4)) {
+                return 0;
+            }
+            if (window.includes(14) && window.includes(2) && window.includes(3) && window.includes(5)) {
+                return 1;
+            }
+        }
+        
+        return minGaps;
     }
 
     evaluatePreFlopStrength() {
@@ -324,27 +475,58 @@ class AIPlayer extends Player {
         const lowCard = Math.min(card1.value, card2.value);
         const isPair = card1.value === card2.value;
         const isSuited = card1.suit === card2.suit;
+        const gap = highCard - lowCard;
 
         if (isPair) {
-            if (highCard >= 10) return 0.8;
+            if (highCard >= 14) return 0.95;
+            if (highCard >= 13) return 0.9;
+            if (highCard >= 12) return 0.85;
+            if (highCard >= 11) return 0.8;
+            if (highCard >= 10) return 0.75;
+            if (highCard >= 9) return 0.7;
             if (highCard >= 7) return 0.6;
+            if (highCard >= 5) return 0.5;
             return 0.4;
         }
 
+        const connectorBonus = gap <= 1 ? 0.08 : (gap <= 2 ? 0.04 : 0);
+        const suitedBonus = isSuited ? 0.05 : 0;
+        
         if (highCard >= 14) {
-            if (lowCard >= 10) return 0.7;
-            if (isSuited) return 0.5;
-            return 0.4;
+            if (lowCard >= 13) return 0.85 + suitedBonus;
+            if (lowCard >= 12) return 0.8 + suitedBonus;
+            if (lowCard >= 11) return 0.75 + suitedBonus;
+            if (lowCard >= 10) return 0.7 + suitedBonus;
+            return 0.55 + suitedBonus;
         }
 
-        if (highCard >= 10 && lowCard >= 8) {
-            if (isSuited) return 0.5;
-            return 0.35;
+        if (highCard >= 13) {
+            if (lowCard >= 12) return 0.75 + suitedBonus + connectorBonus;
+            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            return 0.45 + suitedBonus;
         }
 
-        if (highCard - lowCard === 1 && highCard >= 7) {
-            if (isSuited) return 0.4;
-            return 0.25;
+        if (highCard >= 12) {
+            if (lowCard >= 11) return 0.7 + suitedBonus + connectorBonus;
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            return 0.4 + suitedBonus;
+        }
+
+        if (highCard >= 11) {
+            if (lowCard >= 10) return 0.65 + suitedBonus + connectorBonus;
+            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
+            return 0.35 + suitedBonus;
+        }
+
+        if (highCard >= 10) {
+            if (lowCard >= 9) return 0.55 + suitedBonus + connectorBonus;
+            if (lowCard >= 8) return 0.5 + suitedBonus + connectorBonus;
+            return 0.3 + suitedBonus;
+        }
+
+        if (gap <= 2 && highCard >= 7) {
+            return 0.35 + suitedBonus + connectorBonus;
         }
 
         return 0.15;
@@ -358,18 +540,22 @@ class TexasHoldemGame {
         this.communityCards = [];
         this.pot = 0;
         this.currentBet = 0;
-        this.round = 0;
         this.handNumber = 1;
         this.smallBlind = 10;
         this.bigBlind = 20;
         this.dealerPosition = 0;
         this.currentPlayerIndex = 0;
         this.gamePhase = 'idle';
-        this.lastRaiser = null;
-        this.actionRoundComplete = false;
+        this.lastRaiserIndex = -1;
+        this.isWaitingForPlayer = false;
+        this.bettingRoundStartIndex = -1;
+        this.playersActedThisRound = new Set();
+        this.animatedCommunityCardsCount = 0;
+        this.holeCardsAnimated = false;
 
         this.initializePlayers();
         this.bindEvents();
+        this.disablePlayerActions();
     }
 
     initializePlayers() {
@@ -384,9 +570,9 @@ class TexasHoldemGame {
 
     bindEvents() {
         document.getElementById('start-game-btn').addEventListener('click', () => this.startGame());
-        document.getElementById('fold-btn').addEventListener('click', () => this.playerAction('fold'));
-        document.getElementById('call-btn').addEventListener('click', () => this.playerAction('call'));
-        document.getElementById('raise-btn').addEventListener('click', () => this.playerAction('raise'));
+        document.getElementById('fold-btn').addEventListener('click', () => this.handlePlayerAction('fold'));
+        document.getElementById('call-btn').addEventListener('click', () => this.handlePlayerAction('call'));
+        document.getElementById('raise-btn').addEventListener('click', () => this.handlePlayerAction('raise'));
         document.getElementById('next-round-btn').addEventListener('click', () => this.startNewRound());
     }
 
@@ -409,9 +595,11 @@ class TexasHoldemGame {
         this.communityCards = [];
         this.pot = 0;
         this.currentBet = 0;
-        this.round = 0;
-        this.lastRaiser = null;
-        this.actionRoundComplete = false;
+        this.lastRaiserIndex = -1;
+        this.isWaitingForPlayer = false;
+        this.playersActedThisRound = new Set();
+        this.animatedCommunityCardsCount = 0;
+        this.holeCardsAnimated = false;
 
         for (let player of this.players) {
             player.resetForNewHand();
@@ -423,13 +611,18 @@ class TexasHoldemGame {
         this.dealHoleCards();
         
         this.gamePhase = 'preflop';
-        this.currentPlayerIndex = this.getNextActivePlayer((this.dealerPosition + 3) % 5);
+        
+        this.bettingRoundStartIndex = this.getNextActivePlayer((this.dealerPosition + 3) % 5);
+        this.currentPlayerIndex = this.bettingRoundStartIndex;
+        this.lastRaiserIndex = -1;
+        this.playersActedThisRound = new Set();
         
         this.updateUI();
+        this.holeCardsAnimated = true;
         this.logMessage(`=== 第 ${this.handNumber} 局开始 ===`);
         this.logMessage(`小盲注: ${this.smallBlind}, 大盲注: ${this.bigBlind}`);
         
-        this.processAction();
+        setTimeout(() => this.processNextAction(), 500);
     }
 
     postBlinds() {
@@ -452,7 +645,7 @@ class TexasHoldemGame {
     dealHoleCards() {
         for (let i = 0; i < 2; i++) {
             for (let player of this.players) {
-                if (player.chips > 0) {
+                if (player.chips > 0 || player.totalBetThisRound === 0) {
                     player.cards.push(this.deck.deal());
                 }
             }
@@ -474,34 +667,53 @@ class TexasHoldemGame {
         return this.players.filter(p => !p.isFolded).length;
     }
 
-    isActionRoundComplete() {
+    isBettingRoundComplete() {
         const activePlayers = this.players.filter(p => !p.isFolded && !p.isAllIn);
-        if (activePlayers.length <= 1) return true;
         
+        if (activePlayers.length <= 1) {
+            return true;
+        }
+
         const allBetsEqual = activePlayers.every(p => p.currentBet === this.currentBet);
-        const hasLastRaiserActed = this.lastRaiser === null || 
-            (this.players[this.lastRaiser].currentBet === this.currentBet &&
-             this.actionRoundComplete);
-        
-        return allBetsEqual && hasLastRaiserActed;
+        if (!allBetsEqual) {
+            return false;
+        }
+
+        if (this.lastRaiserIndex === -1) {
+            return this.playersActedThisRound.size >= activePlayers.length;
+        } else {
+            return this.playersActedThisRound.has(this.lastRaiserIndex);
+        }
     }
 
-    processAction() {
+    processNextAction() {
+        if (this.gamePhase === 'showdown' || this.gamePhase === 'idle') {
+            return;
+        }
+
         if (this.getActivePlayersCount() <= 1) {
             this.endHand();
             return;
         }
 
-        if (this.isActionRoundComplete()) {
+        if (this.isBettingRoundComplete()) {
             this.nextPhase();
+            return;
+        }
+
+        if (this.currentPlayerIndex === -1) {
+            this.endHand();
             return;
         }
 
         const currentPlayer = this.players[this.currentPlayerIndex];
         
         if (currentPlayer.isHuman) {
+            this.isWaitingForPlayer = true;
             this.enablePlayerActions();
+            this.logMessage(`轮到 ${currentPlayer.name} 行动`);
         } else {
+            this.isWaitingForPlayer = false;
             this.disablePlayerActions();
             setTimeout(() => {
                 this.processAIAction(currentPlayer);
@@ -514,8 +726,7 @@ class TexasHoldemGame {
             currentBet: this.currentBet,
             communityCards: this.communityCards,
             pot: this.pot,
-            isPreFlop: this.gamePhase === 'preflop',
-            isPostFlop: this.gamePhase !== 'preflop'
+            isPreFlop: this.gamePhase === 'preflop'
         };
 
         const decision = player.makeDecision(gameState);
@@ -524,6 +735,9 @@ class TexasHoldemGame {
 
     executeAction(player, decision) {
         const { action, amount } = decision;
+        const playerIndex = player.id;
+
+        this.playersActedThisRound.add(playerIndex);
 
         switch (action) {
             case 'fold':
@@ -537,42 +751,57 @@ class TexasHoldemGame {
 
             case 'call':
                 const callAmount = this.currentBet - player.currentBet;
-                const actualCall = player.placeBet(callAmount);
-                this.pot += actualCall;
-                this.logMessage(`${player.name} 跟注 ${actualCall}`);
+                if (callAmount > 0) {
+                    const actualCall = player.placeBet(callAmount);
+                    this.pot += actualCall;
+                    this.logMessage(`${player.name} 跟注 ${actualCall}`);
+                } else {
+                    this.logMessage(`${player.name} 过牌`);
+                }
                 break;
 
             case 'raise':
                 const raiseTotal = Math.max(amount, this.currentBet + this.bigBlind);
                 const raiseAmount = raiseTotal - player.currentBet;
-                const actualRaise = player.placeBet(raiseAmount);
-                this.pot += actualRaise;
-                this.currentBet = player.currentBet;
-                this.lastRaiser = player.id;
-                this.actionRoundComplete = false;
-                this.logMessage(`${player.name} 加注到 ${player.currentBet}`);
+                
+                if (raiseAmount > 0) {
+                    const actualRaise = player.placeBet(raiseAmount);
+                    this.pot += actualRaise;
+                    this.currentBet = player.currentBet;
+                    this.lastRaiserIndex = playerIndex;
+                    this.playersActedThisRound.clear();
+                    this.playersActedThisRound.add(playerIndex);
+                    this.logMessage(`${player.name} 加注到 ${player.currentBet}`);
+                }
                 break;
         }
 
-        if (this.lastRaiser === player.id && action !== 'raise') {
-            this.actionRoundComplete = true;
-        }
-
         this.updateUI();
-        this.currentPlayerIndex = this.getNextActivePlayer((this.currentPlayerIndex + 1) % 5);
         
-        if (this.currentPlayerIndex === -1) {
-            this.endHand();
-        } else {
-            this.processAction();
-        }
+        this.currentPlayerIndex = this.getNextActivePlayer((playerIndex + 1) % 5);
+        
+        setTimeout(() => this.processNextAction(), 300);
     }
 
-    playerAction(action) {
-        const player = this.players[this.currentPlayerIndex];
+    handlePlayerAction(actionType) {
+        if (!this.isWaitingForPlayer) {
+            this.logMessage('现在不是你的回合！');
+            return;
+        }
+
+        const player = this.players.find(p => p.isHuman);
+        if (!player) {
+            return;
+        }
+
+        if (player.id !== this.currentPlayerIndex) {
+            this.logMessage('现在不是你的回合！');
+            return;
+        }
+
         let decision = null;
 
-        switch (action) {
+        switch (actionType) {
             case 'fold':
                 decision = { action: 'fold' };
                 break;
@@ -587,18 +816,19 @@ class TexasHoldemGame {
                 break;
 
             case 'raise':
-                const raiseInput = parseInt(document.getElementById('bet-amount').value);
+                const raiseInput = parseInt(document.getElementById('bet-amount').value) || 0;
                 const minRaise = this.currentBet + this.bigBlind;
                 const maxRaise = player.chips + player.currentBet;
-                const raiseAmount = Math.max(minRaise, Math.min(raiseInput, maxRaise));
+                const raiseTotal = Math.max(minRaise, Math.min(raiseInput, maxRaise));
                 
-                if (raiseAmount > player.currentBet) {
-                    decision = { action: 'raise', amount: raiseAmount };
+                if (raiseTotal > player.currentBet) {
+                    decision = { action: 'raise', amount: raiseTotal };
                 }
                 break;
         }
 
         if (decision) {
+            this.isWaitingForPlayer = false;
             this.disablePlayerActions();
             this.executeAction(player, decision);
         }
@@ -609,11 +839,8 @@ class TexasHoldemGame {
             player.currentBet = 0;
         }
         this.currentBet = 0;
-        this.lastRaiser = null;
-        this.actionRoundComplete = false;
-
-        const phases = ['preflop', 'flop', 'turn', 'river', 'showdown'];
-        const currentPhaseIndex = phases.indexOf(this.gamePhase);
+        this.lastRaiserIndex = -1;
+        this.playersActedThisRound = new Set();
 
         switch (this.gamePhase) {
             case 'preflop':
@@ -639,9 +866,13 @@ class TexasHoldemGame {
                 return;
         }
 
-        this.currentPlayerIndex = this.getNextActivePlayer((this.dealerPosition + 1) % 5);
+        this.bettingRoundStartIndex = this.getNextActivePlayer((this.dealerPosition + 1) % 5);
+        this.currentPlayerIndex = this.bettingRoundStartIndex;
+        this.lastRaiserIndex = -1;
+        this.playersActedThisRound = new Set();
+        
         this.updateUI();
-        this.processAction();
+        setTimeout(() => this.processNextAction(), 500);
     }
 
     dealCommunityCards(count) {
@@ -659,7 +890,15 @@ class TexasHoldemGame {
             const winner = activePlayers[0];
             winner.chips += this.pot;
             this.logMessage(`${winner.name} 赢得 ${this.pot} 筹码!`);
-            this.showVictory(winner, this.pot);
+            
+            const showdownInfo = [{
+                name: winner.name,
+                cards: this.formatCards(winner.cards),
+                rank: '对手弃牌',
+                isWinner: true
+            }];
+            
+            this.showVictory(winner, this.pot, showdownInfo);
         } else {
             this.determineWinners(activePlayers);
         }
@@ -671,12 +910,21 @@ class TexasHoldemGame {
     determineWinners(activePlayers) {
         let bestScore = -1;
         let winners = [];
+        let showdownInfo = [];
 
         for (let player of activePlayers) {
             const allCards = [...player.cards, ...this.communityCards];
             const hand = HandEvaluator.evaluateHand(allCards);
             
             this.logMessage(`${player.name}: ${hand.rank} (${this.formatCards(allCards)})`);
+            
+            showdownInfo.push({
+                name: player.name,
+                cards: this.formatCards(allCards),
+                rank: hand.rank,
+                score: hand.score,
+                isWinner: false
+            });
 
             if (hand.score > bestScore) {
                 bestScore = hand.score;
@@ -686,35 +934,66 @@ class TexasHoldemGame {
             }
         }
 
+        for (let info of showdownInfo) {
+            info.isWinner = winners.some(w => w.name === info.name);
+        }
+        
+        showdownInfo.sort((a, b) => b.score - a.score);
+
         const winAmount = Math.floor(this.pot / winners.length);
         for (let winner of winners) {
             winner.chips += winAmount;
             this.logMessage(`${winner.name} 赢得 ${winAmount} 筹码!`);
         }
 
-        this.showVictory(winners.length === 1 ? winners[0] : winners, winAmount);
+        this.showVictory(winners.length === 1 ? winners[0] : winners, winAmount, showdownInfo);
     }
 
     formatCards(cards) {
         return cards.map(c => `${c.getDisplayValue()}${c.getSuitSymbol()}`).join(' ');
     }
 
-    showVictory(winner, amount) {
+    showVictory(winner, amount, showdownInfo) {
         const isHumanWin = (winner instanceof Player && winner.isHuman) ||
             (Array.isArray(winner) && winner.some(w => w.isHuman));
-
+        
+        let winMessage = '';
         if (isHumanWin) {
-            const humanWinner = Array.isArray(winner) ? winner.find(w => w.isHuman) : winner;
-            const winAmount = Array.isArray(winner) ? amount : amount;
-            
             document.getElementById('victory-title').textContent = '恭喜你获胜!';
-            document.getElementById('win-amount').textContent = winAmount;
-            document.getElementById('victory-modal').classList.remove('hidden');
-            this.createConfetti();
+            winMessage = `你赢得了 <span id="win-amount">${amount}</span> 筹码!`;
+        } else if (Array.isArray(winner) && winner.length > 1) {
+            document.getElementById('victory-title').textContent = '平局!';
+            winMessage = `平分 <span id="win-amount">${amount}</span> 筹码!`;
         } else {
-            setTimeout(() => {
-                this.startNewRound();
-            }, 2000);
+            document.getElementById('victory-title').textContent = `${winner.name} 获胜!`;
+            winMessage = `${winner.name} 赢得了 <span id="win-amount">${amount}</span> 筹码!`;
+        }
+        
+        document.getElementById('win-amount').textContent = amount;
+        
+        if (showdownInfo && showdownInfo.length > 0) {
+            let showdownHtml = '<div class="showdown-info"><h3>比牌结果</h3>';
+            for (let info of showdownInfo) {
+                const isWinner = info.isWinner ? 'winner' : '';
+                showdownHtml += `<div class="showdown-player ${isWinner}">
+                    <span class="showdown-name">${info.name}</span>
+                    <span class="showdown-cards">${info.cards}</span>
+                    <span class="showdown-rank">${info.rank}</span>
+                </div>`;
+            }
+            showdownHtml += '</div>';
+            
+            const messageEl = document.querySelector('#victory-modal p');
+            messageEl.innerHTML = winMessage + showdownHtml;
+        } else {
+            const messageEl = document.querySelector('#victory-modal p');
+            messageEl.innerHTML = winMessage;
+        }
+        
+        document.getElementById('victory-modal').classList.remove('hidden');
+        
+        if (isHumanWin) {
+            this.createConfetti();
         }
     }
 
@@ -736,7 +1015,9 @@ class TexasHoldemGame {
     }
 
     enablePlayerActions() {
-        const player = this.players[this.currentPlayerIndex];
+        const player = this.players.find(p => p.isHuman);
+        if (!player) return;
+        
         const callAmount = this.currentBet - player.currentBet;
         
         document.getElementById('fold-btn').disabled = false;
@@ -777,21 +1058,27 @@ class TexasHoldemGame {
 
     updateCommunityCards() {
         const container = document.getElementById('community-cards');
-        const placeholders = container.querySelectorAll('.card-placeholder');
+        const existingRealCards = container.querySelectorAll('.card:not(.card-placeholder):not(.back)');
         
-        placeholders.forEach((placeholder, index) => {
-            if (index < this.communityCards.length) {
-                const card = this.communityCards[index];
-                placeholder.outerHTML = this.createCardHTML(card);
+        if (existingRealCards.length === this.communityCards.length) {
+            return;
+        }
+        
+        container.innerHTML = '';
+        for (let i = 0; i < 5; i++) {
+            if (i < this.communityCards.length) {
+                const card = this.communityCards[i];
+                const colorClass = card.isRed() ? 'red' : 'black';
+                const animationClass = i >= this.animatedCommunityCardsCount ? 'card-deal' : '';
+                container.innerHTML += `<div class="card ${colorClass} ${animationClass}">
+                    <div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>
+                </div>`;
+            } else {
+                container.innerHTML += '<div class="card-placeholder"></div>';
             }
-        });
-    }
-
-    createCardHTML(card) {
-        const colorClass = card.isRed() ? 'red' : 'black';
-        return `<div class="card ${colorClass} card-deal">
-            <div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>
-        </div>`;
+        }
+        
+        this.animatedCommunityCardsCount = this.communityCards.length;
     }
 
     updatePlayersUI() {
@@ -807,7 +1094,7 @@ class TexasHoldemGame {
             betElement.textContent = player.totalBetThisRound;
 
             playerElement.classList.remove('active', 'folded');
-            if (i === this.currentPlayerIndex) {
+            if (i === this.currentPlayerIndex && !player.isFolded) {
                 playerElement.classList.add('active');
             }
             if (player.isFolded) {
@@ -831,10 +1118,17 @@ class TexasHoldemGame {
     }
 
     showPlayerCards(container, cards) {
+        const existingCards = container.querySelectorAll('.card:not(.back)');
+        
+        if (existingCards.length === cards.length && existingCards.length > 0) {
+            return;
+        }
+        
         container.innerHTML = '';
         for (let card of cards) {
             const cardElement = document.createElement('div');
-            cardElement.className = `card ${card.isRed() ? 'red' : 'black'} card-deal`;
+            const animationClass = this.holeCardsAnimated ? '' : 'card-deal';
+            cardElement.className = `card ${card.isRed() ? 'red' : 'black'} ${animationClass}`;
             cardElement.innerHTML = `<div>${card.getDisplayValue()}${card.getSuitSymbol()}</div>`;
             container.appendChild(cardElement);
         }
@@ -851,7 +1145,10 @@ class TexasHoldemGame {
         for (let i = 0; i < 5; i++) {
             const playerElement = document.getElementById(`player-${i}`);
             const indicator = playerElement.querySelector('.blind-indicator');
+            if (!indicator) continue;
+            
             indicator.className = 'blind-indicator';
+            indicator.textContent = '';
             
             if (i === (this.dealerPosition + 1) % 5) {
                 indicator.classList.add('small-blind');
@@ -865,11 +1162,15 @@ class TexasHoldemGame {
 
     logMessage(message) {
         const logContent = document.getElementById('log-content');
+        if (!logContent) return;
+        
         const logEntry = document.createElement('div');
         logEntry.className = 'log-entry';
         logEntry.innerHTML = this.formatLogMessage(message);
         logContent.appendChild(logEntry);
         logContent.scrollTop = logContent.scrollHeight;
+        
+        console.log(message);
     }
 
     formatLogMessage(message) {
@@ -899,10 +1200,17 @@ class TexasHoldemGame {
             const amount = parts[1];
             return `<span class="log-player">${name}</span> <span class="log-action">赢得</span> <span class="log-amount">${amount}</span>`;
         }
+        if (message.includes('下小盲注') || message.includes('下大盲注')) {
+            const parts = message.split(' ');
+            const name = parts[0];
+            const action = parts[1];
+            const amount = parts[2];
+            return `<span class="log-player">${name}</span> <span class="log-action">${action}</span> <span class="log-amount">${amount}</span>`;
+        }
         return message;
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    new TexasHoldemGame();
+    window.game = new TexasHoldemGame();
 });
